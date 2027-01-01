@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+build/
+dist/
+romforge_config.json
+tools/*
+!tools/.gitkeep
+*.log
+*.tmp
+.pytest_cache/
