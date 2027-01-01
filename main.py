@@ -102,7 +102,9 @@ def main() -> int:
 
         threading.Thread(target=watchdog, daemon=True).start()
 
-    webview.start(http_server=True, debug=args.debug)
+    icon_file = UI_DIR / "icon.ico"
+    icon_arg = str(icon_file) if icon_file.is_file() else None
+    webview.start(http_server=True, debug=args.debug, icon=icon_arg)
 
     if args.smoke_test:
         if smoke_state["ok"]:

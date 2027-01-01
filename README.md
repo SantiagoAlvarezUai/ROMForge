@@ -1,9 +1,17 @@
-# ROMForge
+<p align="center">
+  <img src="docs/logo.png" alt="ROMForge Logo" width="128" />
+</p>
+
+<h1 align="center">ROMForge</h1>
+
+<p align="center">
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square)
 ![Tests](https://github.com/OWNER/ROMForge/actions/workflows/ci.yml/badge.svg)
+
+</p>
 
 App de escritorio rápida y oscura para Windows que convierte tus ROMs e ISOs usando los binarios CLI oficiales (`chdman`, `DolphinTool`, `maxcso`, `extract-xiso`, `7z`), con **instalador automático en 1 clic**, cola en vivo y cálculo real de espacio ahorrado.
 

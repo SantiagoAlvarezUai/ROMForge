@@ -41,6 +41,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="ROMForge",
+    icon="ui/icon.ico",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

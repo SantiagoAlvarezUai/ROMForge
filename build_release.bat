@@ -31,6 +31,9 @@ if errorlevel 1 (
 )
 
 echo [ROMForge] Compilando dist\ROMForge\ROMForge.exe...
+if not exist "%~dp0ui\icon.ico" (
+    echo [AVISO] No se encontro ui\icon.ico; continuando sin icono personalizado.
+)
 "%VENV_PY%" -m PyInstaller --clean --noconfirm "%~dp0romforge.spec"
 if errorlevel 1 (
     echo [ERROR] Fallo la compilacion con PyInstaller.
@@ -38,9 +41,8 @@ if errorlevel 1 (
 )
 
 REM Asegurar carpeta tools limpia (sin binarios de terceros)
-if not exist "%DIST_APP%\tools" mkdir "%DIST_APP%\tools"
-del /q "%DIST_APP%\tools\*.exe" 2>nul
-del /q "%DIST_APP%\tools\*.dll" 2>nul
+if exist "%DIST_APP%\tools" rmdir /s /q "%DIST_APP%\tools"
+mkdir "%DIST_APP%\tools"
 if exist "%~dp0tools\.gitkeep" copy /y "%~dp0tools\.gitkeep" "%DIST_APP%\tools\.gitkeep" >nul
 
 if exist "%~dp0README.md" copy /y "%~dp0README.md" "%DIST_APP%\README.md" >nul
