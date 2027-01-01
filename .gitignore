@@ -2,7 +2,11 @@
 __pycache__/
 *.pyc
 *.pyo
+build/
+dist/
 romforge_config.json
-tools/*.exe
-tools/*.dll
+tools/*
+!tools/.gitkeep
+*.log
+*.tmp
 .pytest_cache/

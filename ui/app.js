@@ -19,6 +19,9 @@ const state = {
   deleteConfirmed: false,
   deleteOldConfirmed: false,
   confirmAction: null,
+  installingTools: new Set(),
+  toolInstallStatus: {},
+  bannerDismissed: false,
 };
 
 function api() {
@@ -454,9 +457,52 @@ function renderAllLogs() {
   }
 }
 
+function renderMissingBanner() {
+  const banner = document.getElementById("missing-tools-banner");
+  if (!banner) return;
+  const missing = Object.values(state.tools).filter((t) => !t.found);
+  const anyInstalling = state.installingTools.size > 0;
+
+  if (state.bannerDismissed || (missing.length === 0 && !anyInstalling)) {
+    banner.classList.add("hidden");
+    return;
+  }
+  banner.classList.remove("hidden");
+  const titleEl = document.getElementById("missing-banner-title");
+  const descEl = document.getElementById("missing-banner-desc");
+  const installBtn = document.getElementById("btn-banner-install-all");
+
+  if (anyInstalling) {
+    const names = Array.from(state.installingTools);
+    const activeKey = names[0];
+    const st = state.toolInstallStatus[activeKey];
+    titleEl.textContent = `Instalando herramientas (${names.length} en cola)...`;
+    descEl.textContent = st && st.message ? `${activeKey}: ${st.message}` : "Descargando desde fuentes oficiales...";
+    installBtn.disabled = true;
+  } else {
+    const labels = missing.map((m) => m.label).join(", ");
+    titleEl.textContent = `Falta${missing.length === 1 ? "" : "n"} ${missing.length} herramienta${missing.length === 1 ? "" : "s"} (${labels})`;
+    descEl.textContent = "¿Querés instalarlas automáticamente ahora desde sus fuentes oficiales?";
+    installBtn.disabled = false;
+  }
+}
+
 function renderSettingsTools() {
   document.getElementById("settings-tools-dir").textContent = state.toolsDir || "/tools/";
   const list = document.getElementById("settings-tools-list");
+  const installAllBtn = document.getElementById("btn-settings-install-all");
+  const missingCount = Object.values(state.tools).filter((t) => !t.found).length;
+  if (installAllBtn) {
+    installAllBtn.disabled = missingCount === 0 || state.installingTools.size > 0;
+    const span = installAllBtn.querySelector("span");
+    if (span) {
+      span.textContent =
+        missingCount === 0
+          ? "Todas listas"
+          : `Instalar todas las faltantes (${missingCount})`;
+    }
+  }
+
   const srcLabels = {
     manual: "Manual",
     tools: "/tools/",
@@ -467,28 +513,74 @@ function renderSettingsTools() {
   list.innerHTML = Object.values(state.tools)
     .map((t) => {
       const badgeCls = t.found ? "status-ok" : "status-error";
-      return `<div class="p-3 rounded-lg border border-slate-800 bg-slate-900/60 flex items-center justify-between gap-3">
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <span class="status-dot ${t.found ? "ok" : "missing"}"></span>
-            <span class="text-xs font-semibold text-white">${escapeHtml(t.label)}</span>
-            <code class="text-[10px] text-slate-400">${escapeHtml(t.exe)}</code>
-            <span class="status-badge ${badgeCls} text-[10px]">${escapeHtml(srcLabels[t.source] || t.source)}</span>
+      const isInstalling = state.installingTools.has(t.key);
+      const st = state.toolInstallStatus[t.key];
+      let progressHtml = "";
+      if (st && (isInstalling || st.phase === "error" || st.phase === "done")) {
+        const pct = st.pct !== null && st.pct !== undefined ? st.pct : isInstalling ? 25 : st.ok ? 100 : 100;
+        const fillCls = st.phase === "error" ? "err" : st.phase === "done" && st.ok ? "ok" : "";
+        const msgCls = st.phase === "error" ? "text-rose-400" : st.phase === "done" && st.ok ? "text-emerald-400" : "text-sky-300";
+        progressHtml = `
+          <div class="tool-install-bar"><div class="tool-install-fill ${fillCls}" style="width:${pct}%"></div></div>
+          <p class="text-[10px] ${msgCls} mt-1">${escapeHtml(st.message || "")}</p>
+        `;
+      }
+
+      const installBtnHtml = !t.found || isInstalling
+        ? `<button type="button" class="btn-accent text-[11px] py-1 px-2 install-tool" data-key="${escapeHtml(t.key)}" ${isInstalling ? "disabled" : ""}>
+            ${isInstalling ? "Instalando..." : "Instalar"}
+          </button>`
+        : "";
+
+      return `<div class="p-3 rounded-lg border border-slate-800 bg-slate-900/60 space-y-1">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="status-dot ${t.found ? "ok" : "missing"}"></span>
+              <span class="text-xs font-semibold text-white">${escapeHtml(t.label)}</span>
+              <code class="text-[10px] text-slate-400">${escapeHtml(t.exe)}</code>
+              <span class="status-badge ${badgeCls} text-[10px]">${escapeHtml(srcLabels[t.source] || t.source)}</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(t.desc || "")}</p>
+            ${t.install_note && !t.found ? `<p class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(t.install_note)}</p>` : ""}
+            <p class="text-[10px] text-slate-500 truncate mt-1" title="${escapeHtml(t.path || "")}">
+              ${escapeHtml(t.path || "Pulsa 'Instalar' o selecciona la ruta manualmente.")}
+            </p>
           </div>
-          <p class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(t.desc || "")}</p>
-          <p class="text-[10px] text-slate-500 truncate mt-1" title="${escapeHtml(t.path || "")}">
-            ${escapeHtml(t.path || "Copia el ejecutable en /tools/ o selecciona su ruta manualmente.")}
-          </p>
+          <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+            ${installBtnHtml}
+            <button type="button" class="btn-surface text-[11px] py-1 px-2 pick-tool" data-key="${escapeHtml(t.key)}">
+              Examinar...
+            </button>
+            ${t.manual_path ? `<button type="button" class="btn-ghost text-[11px] py-1 px-2 clear-tool" data-key="${escapeHtml(t.key)}">Auto</button>` : ""}
+            ${t.official_url ? `<button type="button" class="btn-ghost text-[11px] p-1 open-official" data-key="${escapeHtml(t.key)}" title="Abrir fuente oficial"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></button>` : ""}
+          </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" class="btn-surface text-[11px] py-1 px-2 pick-tool" data-key="${escapeHtml(t.key)}">
-            Examinar...
-          </button>
-          ${t.manual_path ? `<button type="button" class="btn-ghost text-[11px] py-1 px-2 clear-tool" data-key="${escapeHtml(t.key)}">Auto</button>` : ""}
-        </div>
+        ${progressHtml}
       </div>`;
     })
     .join("");
+
+  list.querySelectorAll(".install-tool").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const key = btn.dataset.key;
+      state.installingTools.add(key);
+      state.toolInstallStatus[key] = { phase: "resolve", message: "Iniciando descarga...", pct: 2 };
+      renderSettingsTools();
+      renderMissingBanner();
+      const res = await api().install_tool(key);
+      if (res && !res.ok && res.error) {
+        state.installingTools.delete(key);
+        showToast(res.error, "error");
+        renderSettingsTools();
+        renderMissingBanner();
+      }
+    });
+  });
+
+  list.querySelectorAll(".open-official").forEach((btn) => {
+    btn.addEventListener("click", () => api().open_official_url(btn.dataset.key));
+  });
 
   list.querySelectorAll(".pick-tool").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -497,6 +589,7 @@ function renderSettingsTools() {
         state.tools = res.tools;
         renderToolPills();
         renderActiveConsole();
+        renderMissingBanner();
         renderSettingsTools();
         if (res.ok) showToast("Ruta de herramienta actualizada.", "ok");
       }
@@ -510,11 +603,13 @@ function renderSettingsTools() {
         state.tools = res.tools;
         renderToolPills();
         renderActiveConsole();
+        renderMissingBanner();
         renderSettingsTools();
         showToast("Volviendo a detección automática.", "info");
       }
     });
   });
+  refreshIcons();
 }
 
 function openSettingsModal() {
@@ -557,6 +652,30 @@ window.__romforgeEvent = function (evt) {
   } else if (evt.type === "run_state") {
     state.running = Boolean(evt.data && evt.data.running);
     renderQueue();
+  } else if (evt.type === "tool_install_progress") {
+    const info = evt.data || {};
+    const key = info.tool_key;
+    if (key) {
+      state.toolInstallStatus[key] = info;
+      if (info.done) {
+        state.installingTools.delete(key);
+        showToast(`${key}: ${info.message || (info.ok ? "Lista" : "Error")}`, info.ok ? "ok" : "error");
+      } else {
+        state.installingTools.add(key);
+      }
+      renderMissingBanner();
+      if (!document.getElementById("settings-modal").classList.contains("hidden")) {
+        renderSettingsTools();
+      }
+    }
+  } else if (evt.type === "tools_updated") {
+    state.tools = evt.data || state.tools;
+    renderToolPills();
+    renderActiveConsole();
+    renderMissingBanner();
+    if (!document.getElementById("settings-modal").classList.contains("hidden")) {
+      renderSettingsTools();
+    }
   }
 };
 
@@ -583,10 +702,18 @@ function bindEvents() {
 
   document.getElementById("btn-open-tools-dir").addEventListener("click", () => api().open_tools_folder());
   document.getElementById("btn-settings-open-tools").addEventListener("click", () => api().open_tools_folder());
+  document.getElementById("btn-settings-install-all").addEventListener("click", triggerInstallMissing);
+  document.getElementById("btn-banner-install-all").addEventListener("click", triggerInstallMissing);
+  document.getElementById("btn-banner-configure").addEventListener("click", openSettingsModal);
+  document.getElementById("btn-banner-dismiss").addEventListener("click", () => {
+    state.bannerDismissed = true;
+    renderMissingBanner();
+  });
   document.getElementById("btn-settings-refresh").addEventListener("click", async () => {
     state.tools = await api().refresh_tools();
     renderToolPills();
     renderActiveConsole();
+    renderMissingBanner();
     renderSettingsTools();
     showToast("Herramientas redetectadas.", "ok");
   });
@@ -716,6 +843,29 @@ function bindEvents() {
   });
 }
 
+async function triggerInstallMissing() {
+  const res = await api().install_missing_tools();
+  if (res && !res.ok && res.error) {
+    showToast(res.error, "error");
+    return;
+  }
+  if (res && res.count === 0) {
+    showToast("Todas las herramientas ya están instaladas.", "ok");
+    return;
+  }
+  if (res && Array.isArray(res.tools)) {
+    res.tools.forEach((k) => {
+      state.installingTools.add(k);
+      state.toolInstallStatus[k] = { phase: "queued", message: "En cola...", pct: 0 };
+    });
+    renderMissingBanner();
+    if (!document.getElementById("settings-modal").classList.contains("hidden")) {
+      renderSettingsTools();
+    }
+    showToast(`Instalando ${res.count} herramienta(s)...`, "info");
+  }
+}
+
 async function bootstrap() {
   try {
     const data = await api().get_bootstrap();
@@ -728,6 +878,7 @@ async function bootstrap() {
     state.queue = data.queue || [];
     state.logs = data.logs || [];
     state.running = Boolean(data.running);
+    state.installingTools = new Set(data.installing_tools || []);
 
     if (state.consoles.length) {
       state.activeConsoleId = state.consoles[0].id;
@@ -738,6 +889,7 @@ async function bootstrap() {
     renderToolPills();
     renderSidebar();
     renderActiveConsole();
+    renderMissingBanner();
     renderOutputDir();
     renderQueue();
     renderAllLogs();

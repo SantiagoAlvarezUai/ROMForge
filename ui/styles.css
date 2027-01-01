@@ -594,6 +594,54 @@ body {
   display: none !important;
 }
 
+.missing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.14), rgba(17, 22, 32, 0.96));
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  flex-shrink: 0;
+}
+
+.banner-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.16);
+  flex-shrink: 0;
+}
+
+.tool-install-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #1e293b;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.tool-install-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.18s ease;
+}
+
+.tool-install-fill.err {
+  background: var(--err);
+}
+
+.tool-install-fill.ok {
+  background: var(--ok);
+}
+
 /* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

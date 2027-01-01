@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import webbrowser
 from pathlib import Path
 from typing import Any, Callable
 
@@ -16,8 +17,9 @@ from .catalog import (
     get_extensions_for,
     scan_folder_for_conversion,
 )
-from .config import PROJECT_ROOT, TOOLS_DIR, ConfigManager, ToolDetector
+from .config import PROJECT_ROOT, TOOL_SPECS, TOOLS_DIR, ConfigManager, ToolDetector
 from .engine import ConversionEngine
+from .tool_installer import ToolInstaller
 
 
 def _dialog_open_const() -> Any:
@@ -42,11 +44,13 @@ class RomForgeApi:
         config: ConfigManager,
         detector: ToolDetector,
         engine: ConversionEngine,
+        installer: ToolInstaller | None = None,
         on_smoke_ready: Callable[[bool, str], None] | None = None,
     ) -> None:
         self._config = config
         self._detector = detector
         self._engine = engine
+        self._installer = installer
         self._window: webview.Window | None = None
         self._on_smoke_ready = on_smoke_ready
         self._closing = False
@@ -78,11 +82,35 @@ class RomForgeApi:
             "queue": self._engine.get_queue(),
             "logs": self._engine.get_logs(),
             "running": self._engine.is_running(),
+            "installing_tools": self._installer.get_active_tools() if self._installer else [],
             "smoke_mode": self._on_smoke_ready is not None,
         }
 
     def refresh_tools(self) -> dict[str, dict[str, Any]]:
         return self._detector.detect_all_tools()
+
+    def install_tool(self, tool_key: str) -> dict[str, Any]:
+        if self._installer is None:
+            return {"ok": False, "error": "Instalador no disponible."}
+        return self._installer.install_tool(tool_key)
+
+    def install_missing_tools(self) -> dict[str, Any]:
+        if self._installer is None:
+            return {"ok": False, "error": "Instalador no disponible."}
+        return self._installer.install_missing_tools()
+
+    def open_official_url(self, tool_key: str) -> dict[str, Any]:
+        spec = TOOL_SPECS.get(tool_key)
+        if not spec:
+            return {"ok": False, "error": "Herramienta desconocida."}
+        url = spec.get("official_url", "")
+        if not url.startswith("https://"):
+            return {"ok": False, "error": "URL oficial no válida."}
+        try:
+            webbrowser.open(url)
+            return {"ok": True, "url": url}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def pick_tool_exe(self, tool_key: str) -> dict[str, Any]:
         if self._window is None:

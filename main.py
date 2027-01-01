@@ -10,10 +10,9 @@ from pathlib import Path
 import webview
 
 from romforge.bridge import RomForgeApi
-from romforge.config import PROJECT_ROOT, TOOLS_DIR, ConfigManager, ToolDetector
+from romforge.config import TOOLS_DIR, UI_DIR, ConfigManager, ToolDetector
 from romforge.engine import ConversionEngine
-
-UI_DIR = PROJECT_ROOT / "ui"
+from romforge.tool_installer import ToolInstaller
 
 
 def main() -> int:
@@ -45,6 +44,7 @@ def main() -> int:
             api_holder[0].push_event(evt)
 
     engine = ConversionEngine(config=config, detector=detector, on_event=on_engine_event)
+    installer = ToolInstaller(detector=detector, tools_dir=TOOLS_DIR, on_event=on_engine_event)
 
     window_ref: list[webview.Window] = []
 
@@ -66,6 +66,7 @@ def main() -> int:
         config=config,
         detector=detector,
         engine=engine,
+        installer=installer,
         on_smoke_ready=on_smoke_ready if args.smoke_test else None,
     )
     api_holder.append(api)
